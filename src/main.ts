@@ -14,6 +14,23 @@ interface Preset {
   settings: Partial<StickerSettings>
 }
 
+const teamStickerSettings: Partial<StickerSettings> = {
+  size: 0.88,
+  finish: "gloss",
+  border: 0.012,
+  cutTolerance: 0.008,
+  ink: 1.58,
+  relief: 0.4,
+  holoIntensity: 0.54,
+  bands: 8,
+  grain: 0.1,
+  pattern: "linear",
+  overlay: "none",
+  peelAmount: 0.1,
+  curl: 0.075,
+  light: { x: 0.7, y: 0.7 },
+}
+
 const presets: Preset[] = [
   {
     id: "wordmark-lime",
@@ -99,6 +116,71 @@ const presets: Preset[] = [
       peelAmount: 0.1,
       hueShift: 0.2,
       light: { x: 0.64, y: 0.7 },
+    },
+  },
+  {
+    id: "team-lyosha",
+    label: "Lyosha",
+    src: "/assets/yope/team/lyosha.webp",
+    thumb: "/assets/yope/team/lyosha-thumb.webp",
+    settings: {
+      ...teamStickerSettings,
+      peelDirection: "top-right",
+    },
+  },
+  {
+    id: "team-artyom",
+    label: "Artyom",
+    src: "/assets/yope/team/artyom.webp",
+    thumb: "/assets/yope/team/artyom-thumb.webp",
+    settings: {
+      ...teamStickerSettings,
+      peelDirection: "top-left",
+    },
+  },
+  {
+    id: "team-egor",
+    label: "Egor",
+    src: "/assets/yope/team/egor.webp",
+    thumb: "/assets/yope/team/egor-thumb.webp",
+    settings: {
+      ...teamStickerSettings,
+      peelDirection: "bottom-right",
+    },
+  },
+  {
+    id: "team-bahram",
+    label: "Bahram",
+    src: "/assets/yope/team/bahram.webp",
+    thumb: "/assets/yope/team/bahram-thumb.webp",
+    settings: {
+      ...teamStickerSettings,
+      peelDirection: "bottom-left",
+    },
+  },
+  {
+    id: "team-pasha",
+    label: "Pasha",
+    src: "/assets/yope/team/pasha.webp",
+    thumb: "/assets/yope/team/pasha-thumb.webp",
+    settings: {
+      ...teamStickerSettings,
+      peelDirection: "top-right",
+    },
+  },
+  {
+    id: "camera",
+    label: "YOPE camera",
+    src: "/assets/yope/presets/camera-sticker.webp",
+    thumb: "/assets/yope/presets/camera-sticker-thumb.webp",
+    settings: {
+      ...teamStickerSettings,
+      size: 0.9,
+      relief: 0.52,
+      holoIntensity: 0.6,
+      grain: 0.12,
+      peelDirection: "top-right",
+      peelAmount: 0.12,
     },
   },
 ]
@@ -226,9 +308,9 @@ function beginSwap(asset: PreparedAsset) {
 
   if (!currentImage) {
     installAsset(asset)
-    animatedPeel = reducedMotion.matches ? settings.peelAmount : 0.94
-    flyOff = reducedMotion.matches ? 0 : 1
-    canvasOpacity = reducedMotion.matches ? 0 : 1
+    animatedPeel = reducedMotion.matches ? settings.peelAmount : 0.78
+    flyOff = 0
+    canvasOpacity = 0
     canvas.style.opacity = String(canvasOpacity)
     swapAnimation = {
       phase: reducedMotion.matches ? "fade-in" : "enter",
@@ -459,9 +541,9 @@ function installSwapAsset(animation: SwapAnimation, time: number) {
   }
   installAsset(animation.asset)
   animation.asset = null
-  animatedPeel = reducedMotion.matches ? settings.peelAmount : 0.94
-  flyOff = reducedMotion.matches ? 0 : 1
-  canvasOpacity = reducedMotion.matches ? 0 : 1
+  animatedPeel = reducedMotion.matches ? settings.peelAmount : 0.78
+  flyOff = 0
+  canvasOpacity = 0
   canvas.style.opacity = String(canvasOpacity)
   animation.phase = reducedMotion.matches ? "fade-in" : "enter"
   animation.start = time
@@ -491,20 +573,24 @@ function updateSwap(time: number) {
     return
   }
 
-  const duration = 820
+  const duration = 720
   const t = clamp(elapsed / duration, 0, 1)
   if (animation.phase === "exit") {
-    const curl = easeInOutCubic(clamp(t / 0.62, 0, 1))
-    const flight = easeInOutCubic(clamp((t - 0.38) / 0.62, 0, 1))
-    animatedPeel = mix(animation.fromPeel, 0.94, curl)
-    flyOff = mix(animation.fromFly, 1, flight)
+    const curl = easeInOutCubic(t)
+    const fade = easeInOutCubic(clamp((t - 0.34) / 0.66, 0, 1))
+    animatedPeel = mix(animation.fromPeel, 0.78, curl)
+    flyOff = mix(animation.fromFly, 0, curl)
+    canvasOpacity = mix(animation.fromOpacity, 0, fade)
+    canvas.style.opacity = String(canvasOpacity)
     if (t >= 1) installSwapAsset(animation, time)
     return
   }
 
-  const flight = easeInOutCubic(clamp(t / 0.62, 0, 1))
-  const attach = criticalEase(clamp((t - 0.38) / 0.62, 0, 1))
-  flyOff = mix(animation.fromFly, 0, flight)
+  const reveal = easeInOutCubic(clamp(t / 0.66, 0, 1))
+  const attach = criticalEase(t)
+  canvasOpacity = mix(animation.fromOpacity, 1, reveal)
+  canvas.style.opacity = String(canvasOpacity)
+  flyOff = mix(animation.fromFly, 0, attach)
   animatedPeel = mix(animation.fromPeel, settings.peelAmount, attach)
   if (t >= 1) finishSwap()
 }
