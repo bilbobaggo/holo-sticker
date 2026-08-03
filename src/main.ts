@@ -121,8 +121,8 @@ const presets: Preset[] = [
   {
     id: "team-lyosha",
     label: "Lyosha",
-    src: "/assets/yope/team/lyosha.webp",
-    thumb: "/assets/yope/team/lyosha-thumb.webp",
+    src: "/assets/yope/team/lyosha.webp?v=gummi-glitch",
+    thumb: "/assets/yope/team/lyosha-thumb.webp?v=gummi-glitch",
     settings: {
       ...teamStickerSettings,
       peelDirection: "top-right",
@@ -131,8 +131,8 @@ const presets: Preset[] = [
   {
     id: "team-artyom",
     label: "Artyom",
-    src: "/assets/yope/team/artyom.webp",
-    thumb: "/assets/yope/team/artyom-thumb.webp",
+    src: "/assets/yope/team/artyom.webp?v=gummi-glitch",
+    thumb: "/assets/yope/team/artyom-thumb.webp?v=gummi-glitch",
     settings: {
       ...teamStickerSettings,
       peelDirection: "top-left",
@@ -141,8 +141,8 @@ const presets: Preset[] = [
   {
     id: "team-egor",
     label: "Egor",
-    src: "/assets/yope/team/egor.webp",
-    thumb: "/assets/yope/team/egor-thumb.webp",
+    src: "/assets/yope/team/egor.webp?v=gummi-glitch",
+    thumb: "/assets/yope/team/egor-thumb.webp?v=gummi-glitch",
     settings: {
       ...teamStickerSettings,
       peelDirection: "bottom-right",
@@ -151,8 +151,8 @@ const presets: Preset[] = [
   {
     id: "team-bahram",
     label: "Bahram",
-    src: "/assets/yope/team/bahram.webp",
-    thumb: "/assets/yope/team/bahram-thumb.webp",
+    src: "/assets/yope/team/bahram.webp?v=gummi-glitch",
+    thumb: "/assets/yope/team/bahram-thumb.webp?v=gummi-glitch",
     settings: {
       ...teamStickerSettings,
       peelDirection: "bottom-left",
@@ -161,8 +161,8 @@ const presets: Preset[] = [
   {
     id: "team-pasha",
     label: "Pasha",
-    src: "/assets/yope/team/pasha.webp",
-    thumb: "/assets/yope/team/pasha-thumb.webp",
+    src: "/assets/yope/team/pasha.webp?v=gummi-glitch",
+    thumb: "/assets/yope/team/pasha-thumb.webp?v=gummi-glitch",
     settings: {
       ...teamStickerSettings,
       peelDirection: "top-right",
