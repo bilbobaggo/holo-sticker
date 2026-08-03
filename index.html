@@ -5,16 +5,19 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta
       name="description"
-      content="Drop a sticker and move it through holographic light. Everything stays in your browser."
+      content="Play with YOPE stickers in holographic light. Pick a built-in design or upload your own."
     />
-    <meta name="theme-color" content="#f2f3f0" />
-    <title>Holo Sticker</title>
-    <link rel="icon" href="./favicon.png" />
-    <link rel="stylesheet" href="./styles.css" />
+    <meta name="theme-color" content="#000000" />
+    <title>YOPE Holo</title>
+    <link rel="icon" href="./assets/yope/logo-official.svg" />
+    <link rel="stylesheet" href="./styles.css?v=yope-1" />
   </head>
   <body>
     <header class="topbar">
-      <span class="brand">holo.sticker</span>
+      <span class="brand">
+        <img src="./assets/yope/logo.png" alt="YOPE" />
+        <span>HOLO</span>
+      </span>
       <label class="upload" for="file-input">
         Upload
         <input
@@ -35,14 +38,15 @@
         <canvas id="sticker-canvas"></canvas>
       </div>
 
-      <div id="hint" class="hint" aria-live="polite">
-        <strong>Drop a sticker</strong>
+      <div id="hint" class="hint is-hidden" aria-live="polite">
+        <strong>Release to view</strong>
         <span>PNG, JPG, WebP or SVG</span>
       </div>
     </main>
 
-    <p id="status" class="status" role="status">Files stay in your browser</p>
+    <p id="status" class="status" role="status">Loading YOPE</p>
+    <nav id="variants" class="variants" aria-label="YOPE sticker variations"></nav>
 
-    <script type="module" src="./app.js"></script>
+    <script type="module" src="./app.js?v=yope-1"></script>
   </body>
 </html>

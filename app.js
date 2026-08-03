@@ -4,6 +4,7 @@ const canvas = document.querySelector("#sticker-canvas")
 const fileInput = document.querySelector("#file-input")
 const hint = document.querySelector("#hint")
 const status = document.querySelector("#status")
+const variantsElement = document.querySelector("#variants")
 
 const context = canvas.getContext("2d", { alpha: true })
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)")
@@ -17,26 +18,74 @@ const layers = {
   noise: document.createElement("canvas"),
 }
 
-let source = createDefaultSticker()
-let sourceName = "HOLO"
-let hasUpload = false
+const defaultFoil = [
+  [0, "#30e8df"],
+  [0.16, "#5aa4ff"],
+  [0.32, "#a76dff"],
+  [0.49, "#fa78bd"],
+  [0.65, "#ffd260"],
+  [0.82, "#65e59b"],
+  [1, "#8df4ef"],
+]
+
+const lightBase = ["#fafbf7", "#eceee8", "#d7dad2"]
+
+const variants = [
+  {
+    id: "classic",
+    label: "Classic wordmark",
+    src: "./assets/yope/logo.png",
+    thumb: "./assets/yope/thumb-classic.webp",
+    foil: defaultFoil,
+    base: ["#292929", "#1a1a1a", "#0a0a0a"],
+  },
+  {
+    id: "lime",
+    label: "Lime badge",
+    src: "./assets/yope/logo-official.svg",
+    thumb: "./assets/yope/thumb-lime.webp",
+    foil: [[0, "#cdfe08"], [0.34, "#65e59b"], [0.62, "#8df4ef"], [1, "#cdfe08"]],
+    base: ["#cdfe08", "#c9ff57", "#cdfe08"],
+  },
+  {
+    id: "app",
+    label: "App icon",
+    src: "./assets/yope/icon.png",
+    thumb: "./assets/yope/thumb-app.webp",
+    foil: [[0, "#cdfe08"], [0.2, "#ff3c00"], [0.46, "#6c45ef"], [0.7, "#237efe"], [1, "#cdfe08"]],
+    base: lightBase,
+  },
+  {
+    id: "camera",
+    label: "Instant camera",
+    src: "./assets/yope/egg-cam.png",
+    thumb: "./assets/yope/thumb-camera.webp",
+    foil: [[0, "#30e8df"], [0.26, "#ffd260"], [0.5, "#fa78bd"], [0.75, "#6c45ef"], [1, "#30e8df"]],
+    base: lightBase,
+  },
+  {
+    id: "paw",
+    label: "Paw",
+    src: "./assets/yope/paw4.png",
+    thumb: "./assets/yope/thumb-paw.webp",
+    foil: [[0, "#cdfe08"], [0.24, "#fffa00"], [0.5, "#fa78bd"], [0.76, "#6c45ef"], [1, "#cdfe08"]],
+    base: ["#292929", "#1a1a1a", "#0a0a0a"],
+  },
+]
+
+const emptySource = document.createElement("canvas")
+emptySource.width = 1
+emptySource.height = 1
+
+let source = emptySource
+let sourceName = "YOPE"
+let foilStops = defaultFoil
+let baseStops = lightBase
+let loadTicket = 0
 let frame = 0
 let needsLayerBuild = true
 let pointer = { x: 0, y: 0 }
 let target = { x: 0, y: 0 }
-
-function createDefaultSticker() {
-  const demo = document.createElement("canvas")
-  demo.width = 1400
-  demo.height = 560
-  const demoContext = demo.getContext("2d")
-  demoContext.fillStyle = "#151713"
-  demoContext.font = "italic 900 360px Arial Black, Arial, sans-serif"
-  demoContext.textAlign = "center"
-  demoContext.textBaseline = "middle"
-  demoContext.fillText("HOLO", demo.width / 2 - 20, demo.height / 2 + 12)
-  return demo
-}
 
 function resizeLayer(layer, width, height) {
   if (layer.width === width && layer.height === height) return
@@ -122,8 +171,8 @@ function buildLayers() {
   const shapeContext = layers.shape.getContext("2d")
   shapeContext.clearRect(0, 0, width, height)
   const solidMask = makeTintedMask(layers.mask, "#f7f8f4")
-  const directions = 48
-  const rings = [0.35, 0.7, 1]
+  const directions = 32
+  const rings = [0.5, 1]
 
   for (const ring of rings) {
     for (let index = 0; index < directions; index += 1) {
@@ -140,9 +189,9 @@ function buildLayers() {
   const baseContext = layers.base.getContext("2d")
   baseContext.clearRect(0, 0, width, height)
   const baseGradient = baseContext.createLinearGradient(0, 0, width, height)
-  baseGradient.addColorStop(0, "#fafbf7")
-  baseGradient.addColorStop(0.55, "#eceee8")
-  baseGradient.addColorStop(1, "#d7dad2")
+  baseGradient.addColorStop(0, baseStops[0])
+  baseGradient.addColorStop(0.55, baseStops[1])
+  baseGradient.addColorStop(1, baseStops[2])
   baseContext.fillStyle = baseGradient
   baseContext.fillRect(0, 0, width, height)
   baseContext.globalCompositeOperation = "destination-in"
@@ -156,7 +205,7 @@ function buildLayers() {
 
 function sizeCanvas() {
   const bounds = preview.getBoundingClientRect()
-  const scale = Math.min(devicePixelRatio || 1, 2)
+  const scale = Math.min(devicePixelRatio || 1, 1.5)
   const width = Math.max(1, Math.round(bounds.width * scale))
   const height = Math.max(1, Math.round(bounds.height * scale))
   if (canvas.width === width && canvas.height === height) return false
@@ -186,13 +235,7 @@ function draw() {
     width * 1.4 + shift,
     0,
   )
-  foil.addColorStop(0, "#30e8df")
-  foil.addColorStop(0.16, "#5aa4ff")
-  foil.addColorStop(0.32, "#a76dff")
-  foil.addColorStop(0.49, "#fa78bd")
-  foil.addColorStop(0.65, "#ffd260")
-  foil.addColorStop(0.82, "#65e59b")
-  foil.addColorStop(1, "#8df4ef")
+  for (const [offset, color] of foilStops) foil.addColorStop(offset, color)
 
   effectContext.globalAlpha = 0.84
   effectContext.fillStyle = foil
@@ -244,6 +287,11 @@ function draw() {
   context.save()
   context.globalCompositeOperation = "screen"
   context.drawImage(layers.effect, 0, 0)
+  context.restore()
+
+  context.save()
+  context.globalAlpha = 0.48
+  context.drawImage(layers.artwork, 0, 0)
   context.restore()
 }
 
@@ -305,7 +353,9 @@ async function loadFile(file) {
     await image.decode()
     source = image
     sourceName = file.name
-    hasUpload = true
+    foilStops = defaultFoil
+    baseStops = lightBase
+    setActiveVariant(null)
     needsLayerBuild = true
     hint.classList.add("is-hidden")
     status.textContent = sourceName
@@ -316,6 +366,52 @@ async function loadFile(file) {
   } finally {
     URL.revokeObjectURL(url)
     fileInput.value = ""
+  }
+}
+
+function setActiveVariant(activeId) {
+  for (const button of variantsElement.querySelectorAll(".variant")) {
+    button.setAttribute("aria-pressed", String(button.dataset.id === activeId))
+  }
+}
+
+async function loadVariant(variant) {
+  const ticket = ++loadTicket
+  status.textContent = "Loading YOPE"
+  const image = new Image()
+
+  try {
+    image.src = variant.src
+    await image.decode()
+    if (ticket !== loadTicket) return
+    source = image
+    sourceName = variant.label
+    foilStops = variant.foil
+    baseStops = variant.base
+    needsLayerBuild = true
+    setActiveVariant(variant.id)
+    status.textContent = variant.label
+    resetPointer()
+    draw()
+  } catch {
+    status.textContent = "Could not load YOPE asset"
+  }
+}
+
+function buildVariantPicker() {
+  for (const variant of variants) {
+    const button = document.createElement("button")
+    const image = document.createElement("img")
+    button.type = "button"
+    button.className = "variant"
+    button.dataset.id = variant.id
+    button.setAttribute("aria-label", variant.label)
+    button.setAttribute("aria-pressed", "false")
+    image.src = variant.thumb
+    image.alt = ""
+    button.append(image)
+    button.addEventListener("click", () => loadVariant(variant))
+    variantsElement.append(button)
   }
 }
 
@@ -330,7 +426,6 @@ stage.addEventListener("dragenter", (event) => {
   event.preventDefault()
   stage.classList.add("is-dropping")
   hint.classList.remove("is-hidden")
-  hint.querySelector("strong").textContent = "Release to view"
 })
 
 stage.addEventListener("dragover", (event) => event.preventDefault())
@@ -338,14 +433,13 @@ stage.addEventListener("dragover", (event) => event.preventDefault())
 stage.addEventListener("dragleave", (event) => {
   if (stage.contains(event.relatedTarget)) return
   stage.classList.remove("is-dropping")
-  hint.querySelector("strong").textContent = "Drop a sticker"
-  hint.classList.toggle("is-hidden", hasUpload)
+  hint.classList.add("is-hidden")
 })
 
 stage.addEventListener("drop", (event) => {
   event.preventDefault()
   stage.classList.remove("is-dropping")
-  hint.querySelector("strong").textContent = "Drop a sticker"
+  hint.classList.add("is-hidden")
   loadFile(event.dataTransfer.files?.[0])
 })
 
@@ -355,4 +449,5 @@ new ResizeObserver(() => {
 }).observe(preview)
 
 reducedMotion.addEventListener("change", resetPointer)
-draw()
+buildVariantPicker()
+loadVariant(variants[0])
