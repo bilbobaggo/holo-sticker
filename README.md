@@ -1,10 +1,10 @@
 # YOPE Holo
 
-Pick a built-in YOPE sticker or drop your own. Move the pointer. Watch the foil react.
+Pick one of nine YOPE stickers or drop your own. Move the pointer. Watch the foil react.
 
 Static HTML, CSS and Canvas. No dependencies, build step, server uploads or tracking.
 
-Built-in assets come from the public [YOPE site](https://yope.app) and its official [press kit](https://yope.app/press). Brand tokens follow the supplied YOPE 2.0 design system: canonical lime `#CDFE08`, true black and Inter.
+Built-in assets combine public [YOPE site](https://yope.app) artwork, the official [press kit](https://yope.app/press), and four generated collectible holo variations. Brand tokens follow the supplied YOPE 2.0 design system: canonical lime `#CDFE08`, true black and Inter.
 
 ## Run
 

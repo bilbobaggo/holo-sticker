@@ -32,6 +32,50 @@ const lightBase = ["#fafbf7", "#eceee8", "#d7dad2"]
 
 const variants = [
   {
+    id: "holo-wordmark",
+    label: "Holo wordmark",
+    src: "./assets/yope/generated/yope-holo-wordmark.png",
+    thumb: "./assets/yope/generated/thumb-wordmark.webp",
+    foil: defaultFoil,
+    base: lightBase,
+    foilOpacity: 0.46,
+    artworkOpacity: 0.76,
+    edgeRatio: 0.02,
+  },
+  {
+    id: "holo-badge",
+    label: "Holo badge",
+    src: "./assets/yope/generated/yope-holo-badge.png",
+    thumb: "./assets/yope/generated/thumb-badge.webp",
+    foil: [[0, "#30e8df"], [0.24, "#a76dff"], [0.48, "#fa78bd"], [0.72, "#ffd260"], [1, "#65e59b"]],
+    base: lightBase,
+    foilOpacity: 0.42,
+    artworkOpacity: 0.78,
+    edgeRatio: 0.018,
+  },
+  {
+    id: "holo-camera",
+    label: "Holo camera",
+    src: "./assets/yope/generated/yope-holo-camera.png",
+    thumb: "./assets/yope/generated/thumb-camera.webp",
+    foil: [[0, "#30e8df"], [0.26, "#ffd260"], [0.5, "#fa78bd"], [0.75, "#6c45ef"], [1, "#30e8df"]],
+    base: lightBase,
+    foilOpacity: 0.38,
+    artworkOpacity: 0.8,
+    edgeRatio: 0.018,
+  },
+  {
+    id: "holo-paw",
+    label: "Holo paw",
+    src: "./assets/yope/generated/yope-holo-paw.png",
+    thumb: "./assets/yope/generated/thumb-paw.webp",
+    foil: [[0, "#cdfe08"], [0.24, "#fffa00"], [0.5, "#fa78bd"], [0.76, "#6c45ef"], [1, "#30e8df"]],
+    base: lightBase,
+    foilOpacity: 0.34,
+    artworkOpacity: 0.82,
+    edgeRatio: 0.018,
+  },
+  {
     id: "classic",
     label: "Classic wordmark",
     src: "./assets/yope/logo.png",
@@ -81,6 +125,9 @@ let source = emptySource
 let sourceName = "YOPE"
 let foilStops = defaultFoil
 let baseStops = lightBase
+let foilOpacity = 0.84
+let artworkOpacity = 0.48
+let edgeRatio = 0.055
 let loadTicket = 0
 let frame = 0
 let needsLayerBuild = true
@@ -147,7 +194,7 @@ function buildLayers() {
   const width = canvas.width
   const height = canvas.height
   const box = fitArtwork(width, height)
-  const edge = Math.max(8, Math.min(box.width, box.height) * 0.055)
+  const edge = Math.max(6, Math.min(box.width, box.height) * edgeRatio)
 
   for (const layer of Object.values(layers)) {
     if (layer === layers.noise) continue
@@ -237,7 +284,7 @@ function draw() {
   )
   for (const [offset, color] of foilStops) foil.addColorStop(offset, color)
 
-  effectContext.globalAlpha = 0.84
+  effectContext.globalAlpha = foilOpacity
   effectContext.fillStyle = foil
   effectContext.fillRect(0, 0, width, height)
   effectContext.globalAlpha = 1
@@ -290,7 +337,7 @@ function draw() {
   context.restore()
 
   context.save()
-  context.globalAlpha = 0.48
+  context.globalAlpha = artworkOpacity
   context.drawImage(layers.artwork, 0, 0)
   context.restore()
 }
@@ -355,6 +402,9 @@ async function loadFile(file) {
     sourceName = file.name
     foilStops = defaultFoil
     baseStops = lightBase
+    foilOpacity = 0.84
+    artworkOpacity = 0.48
+    edgeRatio = 0.055
     setActiveVariant(null)
     needsLayerBuild = true
     hint.classList.add("is-hidden")
@@ -388,6 +438,9 @@ async function loadVariant(variant) {
     sourceName = variant.label
     foilStops = variant.foil
     baseStops = variant.base
+    foilOpacity = variant.foilOpacity ?? 0.84
+    artworkOpacity = variant.artworkOpacity ?? 0.48
+    edgeRatio = variant.edgeRatio ?? 0.055
     needsLayerBuild = true
     setActiveVariant(variant.id)
     status.textContent = variant.label

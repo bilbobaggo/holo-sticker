@@ -199,6 +199,9 @@ canvas {
   z-index: 3;
   display: flex;
   gap: 6px;
+  max-width: calc(100vw - 24px);
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
   padding: 6px;
   border: 1px solid var(--line);
   border-radius: 20px;
@@ -207,6 +210,11 @@ canvas {
   backdrop-filter: blur(30px);
   -webkit-backdrop-filter: blur(30px);
   transform: translateX(50%);
+  scrollbar-width: none;
+}
+
+.variants::-webkit-scrollbar {
+  display: none;
 }
 
 .variant {
@@ -219,6 +227,7 @@ canvas {
   border-radius: 12px;
   padding: 5px;
   background: rgb(255 255 255 / 5%);
+  flex: 0 0 48px;
   cursor: pointer;
   transition:
     border-color 160ms ease,
