@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="Drop a sticker and move it through holographic light. Everything stays in your browser."
+    />
+    <meta name="theme-color" content="#f2f3f0" />
+    <title>Holo Sticker</title>
+    <link rel="icon" href="./favicon.png" />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <span class="brand">holo.sticker</span>
+      <label class="upload" for="file-input">
+        Upload
+        <input
+          id="file-input"
+          type="file"
+          accept="image/png,image/jpeg,image/webp,image/svg+xml"
+        />
+      </label>
+    </header>
+
+    <main id="stage" class="stage">
+      <div
+        id="preview"
+        class="preview"
+        role="img"
+        aria-label="Interactive holographic sticker preview"
+      >
+        <canvas id="sticker-canvas"></canvas>
+      </div>
+
+      <div id="hint" class="hint" aria-live="polite">
+        <strong>Drop a sticker</strong>
+        <span>PNG, JPG, WebP or SVG</span>
+      </div>
+    </main>
+
+    <p id="status" class="status" role="status">Files stay in your browser</p>
+
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>
