@@ -1,6 +1,6 @@
 # YOPE Holo
 
-Ten YOPE presets — logos, cartoon team stickers and instant camera — with live WebGL holofoil, inertial touch rotation, soft peel transitions, custom uploads, and transparent 4096px PNG export.
+Ten YOPE presets — logos, GUMMI//GLITCH team stickers and instant camera — with live WebGL holofoil, inertial touch rotation, soft peel transitions, custom uploads, and transparent 4096px PNG export.
 
 Artwork comes from the official [YOPE press kit](https://yope.app/press). Brand tokens follow the supplied YOPE 2.0 design system: canonical lime `#CDFE08`, true black and Inter. The primary acid wordmark is a deterministic 4096px composite built from the official vector mark.
 
