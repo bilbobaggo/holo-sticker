@@ -107,7 +107,6 @@ const canvas = document.querySelector<HTMLCanvasElement>("#sticker-canvas")!
 const stage = document.querySelector<HTMLElement>("#stage")!
 const variantsElement = document.querySelector<HTMLElement>("#variants")!
 const fileInput = document.querySelector<HTMLInputElement>("#file-input")!
-const peelButton = document.querySelector<HTMLButtonElement>("#peel-button")!
 const exportButton = document.querySelector<HTMLButtonElement>("#export-button")!
 const loadingElement = document.querySelector<HTMLElement>("#loading")!
 const statusElement = document.querySelector<HTMLElement>("#status")!
@@ -116,9 +115,11 @@ const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)")
 
 let renderer: HoloRendererInstance
 let currentImage: LoadedImage | null = null
-let currentPreset = presets[0]
-let settings = makeSettings(currentPreset)
+let currentPreset: Preset | null = null
+let currentLabel = "Loading YOPE"
+let settings = makeSettings(presets[0])
 let loading = false
+let requestId = 0
 let interactionUntil = 0
 let frame = 0
 let lastRenderTime = 0
@@ -141,15 +142,25 @@ interface DragState {
   velocityY: number
 }
 
-interface PeelAnimation {
-  kind: "full" | "reduced" | "return"
+interface PreparedAsset {
+  image: LoadedImage
+  label: string
+  preset: Preset | null
+  settings: StickerSettings
+}
+
+interface SwapAnimation {
+  phase: "exit" | "enter" | "fade-out" | "fade-in"
   start: number
   fromPeel: number
   fromFly: number
+  fromOpacity: number
+  asset: PreparedAsset | null
 }
 
 let drag: DragState | null = null
-let peelAnimation: PeelAnimation | null = null
+let swapAnimation: SwapAnimation | null = null
+let canvasOpacity = 1
 
 const clamp = (value: number, min = -1, max = 1) =>
   Math.max(min, Math.min(max, value))
@@ -175,26 +186,21 @@ function makeSettings(preset?: Preset): StickerSettings {
   }
 }
 
-function setLoading(value: boolean, message = "Building foil") {
+function setLoading(
+  value: boolean,
+  message = "Building foil",
+  showOverlay = value,
+) {
   loading = value
   loadingElement.textContent = message
-  loadingElement.classList.toggle("is-visible", value)
-  peelButton.disabled = value || !currentImage
-  exportButton.disabled = value || !currentImage
+  loadingElement.classList.toggle("is-visible", value && showOverlay)
+  exportButton.disabled = value || !currentImage || swapAnimation !== null
 }
 
 function setActiveVariant(id: string | null) {
   for (const button of variantsElement.querySelectorAll<HTMLButtonElement>(".variant")) {
     button.setAttribute("aria-pressed", String(button.dataset.id === id))
   }
-}
-
-function resetPeelPose() {
-  peelAnimation = null
-  animatedPeel = settings.peelAmount
-  flyOff = 0
-  peelButton.setAttribute("aria-pressed", "false")
-  peelButton.setAttribute("aria-label", "Peel and reattach sticker")
 }
 
 async function decodeUrl(src: string, name: string) {
@@ -204,29 +210,98 @@ async function decodeUrl(src: string, name: string) {
   return loadImageFile(new File([blob], name, { type: blob.type || "image/svg+xml" }))
 }
 
-async function applyImage(image: LoadedImage, label: string) {
+function installAsset(asset: PreparedAsset) {
   currentImage?.bitmap.close()
-  currentImage = image
-  resetPeelPose()
-  renderer.setImage(image.bitmap)
-  statusElement.textContent = label
-  exportButton.disabled = false
-  await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
-  renderer.render({ settings, imgAspect: image.aspect })
+  currentImage = asset.image
+  currentPreset = asset.preset
+  currentLabel = asset.label
+  settings = asset.settings
+  renderer.setImage(asset.image.bitmap)
+  statusElement.textContent = asset.label
+}
+
+function beginSwap(asset: PreparedAsset) {
+  swapAnimation?.asset?.image.bitmap.close()
+  exportButton.disabled = true
+
+  if (!currentImage) {
+    installAsset(asset)
+    animatedPeel = reducedMotion.matches ? settings.peelAmount : 0.94
+    flyOff = reducedMotion.matches ? 0 : 1
+    canvasOpacity = reducedMotion.matches ? 0 : 1
+    canvas.style.opacity = String(canvasOpacity)
+    swapAnimation = {
+      phase: reducedMotion.matches ? "fade-in" : "enter",
+      start: performance.now(),
+      fromPeel: animatedPeel,
+      fromFly: flyOff,
+      fromOpacity: canvasOpacity,
+      asset: null,
+    }
+    return
+  }
+
+  swapAnimation = {
+    phase: reducedMotion.matches ? "fade-out" : "exit",
+    start: performance.now(),
+    fromPeel: animatedPeel,
+    fromFly: flyOff,
+    fromOpacity: canvasOpacity,
+    asset,
+  }
+}
+
+function returnToCurrent() {
+  requestId++
+  swapAnimation?.asset?.image.bitmap.close()
+  setLoading(false)
+  setActiveVariant(currentPreset?.id ?? null)
+  statusElement.textContent = currentLabel
+  if (!currentImage) {
+    swapAnimation = null
+    return
+  }
+  swapAnimation = {
+    phase: reducedMotion.matches ? "fade-in" : "enter",
+    start: performance.now(),
+    fromPeel: animatedPeel,
+    fromFly: flyOff,
+    fromOpacity: canvasOpacity,
+    asset: null,
+  }
+  exportButton.disabled = true
 }
 
 async function loadPreset(preset: Preset) {
-  currentPreset = preset
-  settings = makeSettings(preset)
-  setLoading(true)
+  if (currentPreset?.id === preset.id) {
+    if (loading || swapAnimation) returnToCurrent()
+    return
+  }
+
+  const id = ++requestId
   setActiveVariant(preset.id)
+  statusElement.textContent = `Preparing ${preset.label}`
+  setLoading(true, "Preparing sticker", !currentImage)
   try {
     const image = await decodeUrl(preset.src, preset.src.split("/").pop() ?? preset.id)
-    await applyImage(image, preset.label)
+    if (id !== requestId) {
+      image.bitmap.close()
+      return
+    }
+    beginSwap({
+      image,
+      label: preset.label,
+      preset,
+      settings: makeSettings(preset),
+    })
   } catch (error) {
-    statusElement.textContent = error instanceof Error ? error.message : "Could not load artwork"
+    if (id === requestId) {
+      statusElement.textContent =
+        error instanceof Error ? error.message : "Could not load artwork"
+      setActiveVariant(currentPreset?.id ?? null)
+    }
   } finally {
-    setLoading(false)
+    if (id === requestId) setLoading(false)
   }
 }
 
@@ -239,16 +314,29 @@ async function loadUpload(file?: File) {
     statusElement.textContent = "24 MB max"
     return
   }
-  settings = makeSettings()
-  setLoading(true, "Reading artwork")
+  const id = ++requestId
   setActiveVariant(null)
+  statusElement.textContent = `Preparing ${file.name}`
+  setLoading(true, "Reading artwork", !currentImage)
   try {
     const image = await loadImageFile(file)
-    await applyImage(image, file.name)
+    if (id !== requestId) {
+      image.bitmap.close()
+      return
+    }
+    beginSwap({
+      image,
+      label: file.name,
+      preset: null,
+      settings: makeSettings(),
+    })
   } catch {
-    statusElement.textContent = "Could not read artwork"
+    if (id === requestId) {
+      statusElement.textContent = "Could not read artwork"
+      setActiveVariant(currentPreset?.id ?? null)
+    }
   } finally {
-    setLoading(false)
+    if (id === requestId) setLoading(false)
     fileInput.value = ""
   }
 }
@@ -355,79 +443,70 @@ function endDrag(event: PointerEvent) {
   stage.classList.remove("is-grabbing")
 }
 
-function startPeel() {
-  const now = performance.now()
-  peelAnimation = peelAnimation
-    ? {
-        kind: "return",
-        start: now,
-        fromPeel: animatedPeel,
-        fromFly: flyOff,
-      }
-    : {
-        kind: reducedMotion.matches ? "reduced" : "full",
-        start: now,
-        fromPeel: animatedPeel,
-        fromFly: flyOff,
-      }
-  peelButton.setAttribute("aria-pressed", "true")
-  peelButton.setAttribute("aria-label", "Return sticker")
-}
-
-function finishPeel() {
-  peelAnimation = null
+function finishSwap() {
+  swapAnimation = null
   animatedPeel = settings.peelAmount
   flyOff = 0
-  peelButton.setAttribute("aria-pressed", "false")
-  peelButton.setAttribute("aria-label", "Peel and reattach sticker")
+  canvasOpacity = 1
+  canvas.style.opacity = "1"
+  exportButton.disabled = loading || !currentImage
 }
 
-function updatePeel(time: number) {
-  if (!peelAnimation) return
-  const elapsed = time - peelAnimation.start
-  const base = settings.peelAmount
+function installSwapAsset(animation: SwapAnimation, time: number) {
+  if (!animation.asset) {
+    finishSwap()
+    return
+  }
+  installAsset(animation.asset)
+  animation.asset = null
+  animatedPeel = reducedMotion.matches ? settings.peelAmount : 0.94
+  flyOff = reducedMotion.matches ? 0 : 1
+  canvasOpacity = reducedMotion.matches ? 0 : 1
+  canvas.style.opacity = String(canvasOpacity)
+  animation.phase = reducedMotion.matches ? "fade-in" : "enter"
+  animation.start = time
+  animation.fromPeel = animatedPeel
+  animation.fromFly = flyOff
+  animation.fromOpacity = canvasOpacity
+}
 
-  if (peelAnimation.kind === "reduced") {
-    const duration = 560
-    const t = clamp(elapsed / duration, 0, 1)
-    const wave = Math.sin(Math.PI * t)
-    animatedPeel = mix(peelAnimation.fromPeel, Math.max(base, 0.38), wave)
-    flyOff = 0
-    if (t >= 1) finishPeel()
+function updateSwap(time: number) {
+  const animation = swapAnimation
+  if (!animation) return
+  const elapsed = time - animation.start
+
+  if (animation.phase === "fade-out") {
+    const t = easeInOutCubic(clamp(elapsed / 150, 0, 1))
+    canvasOpacity = mix(animation.fromOpacity, 0, t)
+    canvas.style.opacity = String(canvasOpacity)
+    if (t >= 1) installSwapAsset(animation, time)
     return
   }
 
-  if (peelAnimation.kind === "return") {
-    const t = clamp(elapsed / 760, 0, 1)
-    const eased = criticalEase(t)
-    flyOff = mix(peelAnimation.fromFly, 0, eased)
-    animatedPeel = mix(peelAnimation.fromPeel, base, eased)
-    if (t >= 1) finishPeel()
+  if (animation.phase === "fade-in") {
+    const t = criticalEase(clamp(elapsed / 180, 0, 1))
+    canvasOpacity = mix(animation.fromOpacity, 1, t)
+    canvas.style.opacity = String(canvasOpacity)
+    if (t >= 1) finishSwap()
     return
   }
 
-  if (elapsed < 620) {
-    const t = easeInOutCubic(clamp(elapsed / 620, 0, 1))
-    animatedPeel = mix(peelAnimation.fromPeel, 0.78, t)
-    flyOff = mix(peelAnimation.fromFly, 0, t)
-  } else if (elapsed < 1020) {
-    const t = easeInOutCubic((elapsed - 620) / 400)
-    animatedPeel = mix(0.78, 0.94, t)
-    flyOff = t
-  } else if (elapsed < 1180) {
-    animatedPeel = 0.94
-    flyOff = 1
-  } else if (elapsed < 1600) {
-    const t = easeInOutCubic((elapsed - 1180) / 420)
-    animatedPeel = 0.94
-    flyOff = 1 - t
-  } else if (elapsed < 2480) {
-    const t = criticalEase((elapsed - 1600) / 880)
-    animatedPeel = mix(0.94, base, t)
-    flyOff = 0
-  } else {
-    finishPeel()
+  const duration = 820
+  const t = clamp(elapsed / duration, 0, 1)
+  if (animation.phase === "exit") {
+    const curl = easeInOutCubic(clamp(t / 0.62, 0, 1))
+    const flight = easeInOutCubic(clamp((t - 0.38) / 0.62, 0, 1))
+    animatedPeel = mix(animation.fromPeel, 0.94, curl)
+    flyOff = mix(animation.fromFly, 1, flight)
+    if (t >= 1) installSwapAsset(animation, time)
+    return
   }
+
+  const flight = easeInOutCubic(clamp(t / 0.62, 0, 1))
+  const attach = criticalEase(clamp((t - 0.38) / 0.62, 0, 1))
+  flyOff = mix(animation.fromFly, 0, flight)
+  animatedPeel = mix(animation.fromPeel, settings.peelAmount, attach)
+  if (t >= 1) finishSwap()
 }
 
 function advanceInertia(delta: number) {
@@ -450,21 +529,21 @@ function advanceInertia(delta: number) {
 }
 
 function animate(time: number) {
-  const peeling = peelAnimation !== null
+  const swapping = swapAnimation !== null
   const inertiaActive =
     time < inertiaUntil && Math.hypot(tiltVelocity.x, tiltVelocity.y) > 0.00005
   const interacting = drag !== null || inertiaActive || time < interactionUntil
   const interval =
-    reducedMotion.matches && !peeling ? 500 : interacting || peeling ? 16 : 32
+    reducedMotion.matches && !swapping ? 500 : interacting || swapping ? 16 : 32
   if (time - lastRenderTime < interval) {
     frame = requestAnimationFrame(animate)
     return
   }
   const delta = Math.min(48, Math.max(1, time - lastRenderTime || 16.7))
   lastRenderTime = time
-  if (!renderer.exporting && !loading) {
+  if (!renderer.exporting && (!loading || currentImage)) {
     resizeCanvas()
-    updatePeel(time)
+    updateSwap(time)
     if (inertiaActive) {
       advanceInertia(delta)
     } else if (!interacting && !reducedMotion.matches) {
@@ -473,7 +552,7 @@ function animate(time: number) {
       renderer.setTilt(tilt.x, tilt.y)
     }
     const renderSettings =
-      peelAnimation || animatedPeel !== settings.peelAmount
+      swapAnimation || animatedPeel !== settings.peelAmount
         ? { ...settings, peelAmount: animatedPeel }
         : settings
     renderer.render({
@@ -514,7 +593,6 @@ async function init() {
   renderer = new HoloRenderer(canvas)
 
   fileInput.addEventListener("change", () => loadUpload(fileInput.files?.[0]))
-  peelButton.addEventListener("click", startPeel)
   exportButton.addEventListener("click", export4K)
   stage.addEventListener("pointerdown", startDrag)
   stage.addEventListener("pointermove", dragTilt)
