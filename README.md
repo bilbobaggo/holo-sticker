@@ -1,26 +1,26 @@
 # YOPE Holo
 
-Pick one of nine YOPE stickers or drop your own. Move the pointer. Watch the foil react.
+Four exact YOPE presets, live WebGL holofoil, pointer and touch tilt, custom uploads, and transparent 4096px PNG export.
 
-Static HTML, CSS and Canvas. No dependencies, build step, server uploads or tracking.
+Artwork comes from the official [YOPE press kit](https://yope.app/press). Brand tokens follow the supplied YOPE 2.0 design system: canonical lime `#CDFE08`, true black and Inter. The primary acid wordmark is a deterministic 4096px composite built from the official vector mark.
 
-Built-in assets combine public [YOPE site](https://yope.app) artwork, the official [press kit](https://yope.app/press), and four generated collectible holo variations. Brand tokens follow the supplied YOPE 2.0 design system: canonical lime `#CDFE08`, true black and Inter.
+The renderer uses Three.js with an exact distance-field cut line, view-dependent diffraction, thin-film iridescence, metallic grain, print relief and a physical corner curl. No settings panel, server uploads or tracking.
 
 ## Run
 
 ```sh
-python3 -m http.server 4173
+npm install
+npm run dev
 ```
-
-Open `http://localhost:4173`.
 
 ## Deploy
 
 ```sh
-npx wrangler pages deploy . --project-name holo-sticker
+npm run build
+npx wrangler pages deploy dist --project-name holo-sticker
 ```
 
-Inspired by [jal-co/holosticker](https://github.com/jal-co/holosticker). This implementation is independent and intentionally tiny.
+The WebGL renderer is adapted from the MIT-licensed [jal-co/holosticker](https://github.com/jal-co/holosticker). See [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md).
 
 ## License
 

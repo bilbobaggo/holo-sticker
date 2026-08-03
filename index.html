@@ -5,48 +5,53 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta
       name="description"
-      content="Play with YOPE stickers in holographic light. Pick a built-in design or upload your own."
+      content="Move, touch and export YOPE as a live 4K holographic sticker."
     />
-    <meta name="theme-color" content="#000000" />
+    <meta name="theme-color" content="#050505" />
     <title>YOPE Holo</title>
-    <link rel="icon" href="./assets/yope/logo-official.svg" />
-    <link rel="stylesheet" href="./styles.css?v=yope-2" />
+    <link rel="icon" href="/assets/yope/presets/icon-lime.svg" />
+    <link rel="preload" as="image" href="/assets/yope/logo.png" fetchpriority="high" />
   </head>
   <body>
-    <header class="topbar">
-      <span class="brand">
-        <img src="./assets/yope/logo.png" alt="YOPE" />
-        <span>HOLO</span>
-      </span>
-      <label class="upload" for="file-input">
-        Upload
-        <input
-          id="file-input"
-          type="file"
-          accept="image/png,image/jpeg,image/webp,image/svg+xml"
-        />
-      </label>
-    </header>
+    <div id="app">
+      <header class="topbar">
+        <a class="brand" href="https://yope.app" aria-label="YOPE">
+          <img
+            src="/assets/yope/logo.png"
+            alt="YOPE"
+            width="179"
+            height="68"
+            decoding="sync"
+            fetchpriority="high"
+          />
+          <span>HOLO</span>
+        </a>
 
-    <main id="stage" class="stage">
-      <div
-        id="preview"
-        class="preview"
-        role="img"
-        aria-label="Interactive holographic sticker preview"
-      >
-        <canvas id="sticker-canvas"></canvas>
-      </div>
+        <div class="actions">
+          <label class="button button-secondary" for="file-input">
+            Upload
+            <input
+              id="file-input"
+              type="file"
+              accept="image/png,image/jpeg,image/webp,image/svg+xml"
+            />
+          </label>
+          <button id="export-button" class="button button-primary" type="button">
+            4K PNG
+          </button>
+        </div>
+      </header>
 
-      <div id="hint" class="hint is-hidden" aria-live="polite">
-        <strong>Release to view</strong>
-        <span>PNG, JPG, WebP or SVG</span>
-      </div>
-    </main>
+      <main id="stage" class="stage">
+        <canvas id="sticker-canvas" aria-label="Interactive YOPE holographic sticker"></canvas>
+        <div id="loading" class="loading" aria-live="polite">Building foil</div>
+        <div id="drop-hint" class="drop-hint">Drop artwork</div>
+      </main>
 
-    <p id="status" class="status" role="status">Loading YOPE</p>
-    <nav id="variants" class="variants" aria-label="YOPE sticker variations"></nav>
+      <p id="status" class="status" role="status">Loading YOPE</p>
+      <nav id="variants" class="variants" aria-label="YOPE sticker variations"></nav>
+    </div>
 
-    <script type="module" src="./app.js?v=yope-2"></script>
+    <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
