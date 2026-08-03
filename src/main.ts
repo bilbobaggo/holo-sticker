@@ -107,6 +107,7 @@ const canvas = document.querySelector<HTMLCanvasElement>("#sticker-canvas")!
 const stage = document.querySelector<HTMLElement>("#stage")!
 const variantsElement = document.querySelector<HTMLElement>("#variants")!
 const fileInput = document.querySelector<HTMLInputElement>("#file-input")!
+const peelButton = document.querySelector<HTMLButtonElement>("#peel-button")!
 const exportButton = document.querySelector<HTMLButtonElement>("#export-button")!
 const loadingElement = document.querySelector<HTMLElement>("#loading")!
 const statusElement = document.querySelector<HTMLElement>("#status")!
@@ -121,6 +122,47 @@ let loading = false
 let interactionUntil = 0
 let frame = 0
 let lastRenderTime = 0
+let tilt = { x: 0, y: 0 }
+let tiltVelocity = { x: 0, y: 0 }
+let inertiaUntil = 0
+let animatedPeel = settings.peelAmount
+let flyOff = 0
+
+interface DragState {
+  id: number
+  startX: number
+  startY: number
+  startTiltX: number
+  startTiltY: number
+  lastX: number
+  lastY: number
+  lastTime: number
+  velocityX: number
+  velocityY: number
+}
+
+interface PeelAnimation {
+  kind: "full" | "reduced" | "return"
+  start: number
+  fromPeel: number
+  fromFly: number
+}
+
+let drag: DragState | null = null
+let peelAnimation: PeelAnimation | null = null
+
+const clamp = (value: number, min = -1, max = 1) =>
+  Math.max(min, Math.min(max, value))
+const mix = (from: number, to: number, amount: number) =>
+  from + (to - from) * amount
+const easeInOutCubic = (t: number) =>
+  t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2
+const criticalEase = (t: number) => {
+  const strength = 8
+  const raw = 1 - (1 + strength * t) * Math.exp(-strength * t)
+  const end = 1 - (1 + strength) * Math.exp(-strength)
+  return raw / end
+}
 
 function makeSettings(preset?: Preset): StickerSettings {
   const overrides = preset?.settings ?? {}
@@ -137,6 +179,7 @@ function setLoading(value: boolean, message = "Building foil") {
   loading = value
   loadingElement.textContent = message
   loadingElement.classList.toggle("is-visible", value)
+  peelButton.disabled = value || !currentImage
   exportButton.disabled = value || !currentImage
 }
 
@@ -144,6 +187,14 @@ function setActiveVariant(id: string | null) {
   for (const button of variantsElement.querySelectorAll<HTMLButtonElement>(".variant")) {
     button.setAttribute("aria-pressed", String(button.dataset.id === id))
   }
+}
+
+function resetPeelPose() {
+  peelAnimation = null
+  animatedPeel = settings.peelAmount
+  flyOff = 0
+  peelButton.setAttribute("aria-pressed", "false")
+  peelButton.setAttribute("aria-label", "Peel and reattach sticker")
 }
 
 async function decodeUrl(src: string, name: string) {
@@ -156,6 +207,7 @@ async function decodeUrl(src: string, name: string) {
 async function applyImage(image: LoadedImage, label: string) {
   currentImage?.bitmap.close()
   currentImage = image
+  resetPeelPose()
   renderer.setImage(image.bitmap)
   statusElement.textContent = label
   exportButton.disabled = false
@@ -231,28 +283,204 @@ function resizeCanvas() {
   }
 }
 
-function updateTilt(event: PointerEvent) {
+function updateHoverTilt(event: PointerEvent) {
+  if (drag || event.pointerType !== "mouse" || event.buttons !== 0) return
   const bounds = canvas.getBoundingClientRect()
-  const x = ((event.clientX - bounds.left) / bounds.width) * 2 - 1
-  const y = 1 - ((event.clientY - bounds.top) / bounds.height) * 2
+  tilt.x = clamp(((event.clientX - bounds.left) / bounds.width) * 2 - 1)
+  tilt.y = clamp(1 - ((event.clientY - bounds.top) / bounds.height) * 2)
   interactionUntil = performance.now() + 1400
-  renderer.setTilt(x, y)
+  renderer.setTilt(tilt.x, tilt.y)
+}
+
+function startDrag(event: PointerEvent) {
+  if (!event.isPrimary || event.button > 0) return
+  const now = performance.now()
+  drag = {
+    id: event.pointerId,
+    startX: event.clientX,
+    startY: event.clientY,
+    startTiltX: tilt.x,
+    startTiltY: tilt.y,
+    lastX: event.clientX,
+    lastY: event.clientY,
+    lastTime: now,
+    velocityX: 0,
+    velocityY: 0,
+  }
+  inertiaUntil = 0
+  tiltVelocity = { x: 0, y: 0 }
+  interactionUntil = now + 1800
+  stage.setPointerCapture(event.pointerId)
+  stage.classList.add("is-grabbing")
+}
+
+function dragTilt(event: PointerEvent) {
+  updateHoverTilt(event)
+  if (!drag || event.pointerId !== drag.id) return
+  const now = performance.now()
+  const bounds = canvas.getBoundingClientRect()
+  const span = Math.max(1, Math.min(bounds.width, bounds.height))
+  const sensitivity = event.pointerType === "mouse" ? 2.35 : 3.15
+  tilt.x = clamp(
+    drag.startTiltX + ((event.clientX - drag.startX) / span) * sensitivity,
+  )
+  tilt.y = clamp(
+    drag.startTiltY - ((event.clientY - drag.startY) / span) * sensitivity,
+  )
+
+  const elapsed = Math.max(8, now - drag.lastTime)
+  const vx = ((event.clientX - drag.lastX) / span) * sensitivity / elapsed
+  const vy = -((event.clientY - drag.lastY) / span) * sensitivity / elapsed
+  drag.velocityX = mix(drag.velocityX, vx, 0.58)
+  drag.velocityY = mix(drag.velocityY, vy, 0.58)
+  drag.lastX = event.clientX
+  drag.lastY = event.clientY
+  drag.lastTime = now
+  interactionUntil = now + 1800
+  renderer.setTilt(tilt.x, tilt.y, true)
+}
+
+function endDrag(event: PointerEvent) {
+  if (!drag || event.pointerId !== drag.id) return
+  const now = performance.now()
+  tiltVelocity.x = clamp(drag.velocityX, -0.0065, 0.0065)
+  tiltVelocity.y = clamp(drag.velocityY, -0.0065, 0.0065)
+  const speed = Math.hypot(tiltVelocity.x, tiltVelocity.y)
+  inertiaUntil = reducedMotion.matches || speed < 0.0002 ? 0 : now + 900
+  interactionUntil = now + 1500
+  if (stage.hasPointerCapture(event.pointerId)) {
+    stage.releasePointerCapture(event.pointerId)
+  }
+  drag = null
+  stage.classList.remove("is-grabbing")
+}
+
+function startPeel() {
+  const now = performance.now()
+  peelAnimation = peelAnimation
+    ? {
+        kind: "return",
+        start: now,
+        fromPeel: animatedPeel,
+        fromFly: flyOff,
+      }
+    : {
+        kind: reducedMotion.matches ? "reduced" : "full",
+        start: now,
+        fromPeel: animatedPeel,
+        fromFly: flyOff,
+      }
+  peelButton.setAttribute("aria-pressed", "true")
+  peelButton.setAttribute("aria-label", "Return sticker")
+}
+
+function finishPeel() {
+  peelAnimation = null
+  animatedPeel = settings.peelAmount
+  flyOff = 0
+  peelButton.setAttribute("aria-pressed", "false")
+  peelButton.setAttribute("aria-label", "Peel and reattach sticker")
+}
+
+function updatePeel(time: number) {
+  if (!peelAnimation) return
+  const elapsed = time - peelAnimation.start
+  const base = settings.peelAmount
+
+  if (peelAnimation.kind === "reduced") {
+    const duration = 560
+    const t = clamp(elapsed / duration, 0, 1)
+    const wave = Math.sin(Math.PI * t)
+    animatedPeel = mix(peelAnimation.fromPeel, Math.max(base, 0.38), wave)
+    flyOff = 0
+    if (t >= 1) finishPeel()
+    return
+  }
+
+  if (peelAnimation.kind === "return") {
+    const t = clamp(elapsed / 760, 0, 1)
+    const eased = criticalEase(t)
+    flyOff = mix(peelAnimation.fromFly, 0, eased)
+    animatedPeel = mix(peelAnimation.fromPeel, base, eased)
+    if (t >= 1) finishPeel()
+    return
+  }
+
+  if (elapsed < 620) {
+    const t = easeInOutCubic(clamp(elapsed / 620, 0, 1))
+    animatedPeel = mix(peelAnimation.fromPeel, 0.78, t)
+    flyOff = mix(peelAnimation.fromFly, 0, t)
+  } else if (elapsed < 1020) {
+    const t = easeInOutCubic((elapsed - 620) / 400)
+    animatedPeel = mix(0.78, 0.94, t)
+    flyOff = t
+  } else if (elapsed < 1180) {
+    animatedPeel = 0.94
+    flyOff = 1
+  } else if (elapsed < 1600) {
+    const t = easeInOutCubic((elapsed - 1180) / 420)
+    animatedPeel = 0.94
+    flyOff = 1 - t
+  } else if (elapsed < 2480) {
+    const t = criticalEase((elapsed - 1600) / 880)
+    animatedPeel = mix(0.94, base, t)
+    flyOff = 0
+  } else {
+    finishPeel()
+  }
+}
+
+function advanceInertia(delta: number) {
+  const damping = Math.exp(-6.2 * delta / 1000)
+  let nextX = tilt.x + tiltVelocity.x * delta
+  let nextY = tilt.y + tiltVelocity.y * delta
+  if (Math.abs(nextX) > 1) {
+    nextX = clamp(nextX)
+    tiltVelocity.x *= -0.18
+  }
+  if (Math.abs(nextY) > 1) {
+    nextY = clamp(nextY)
+    tiltVelocity.y *= -0.18
+  }
+  tilt.x = nextX
+  tilt.y = nextY
+  tiltVelocity.x *= damping
+  tiltVelocity.y *= damping
+  renderer.setTilt(tilt.x, tilt.y, true)
 }
 
 function animate(time: number) {
-  const interacting = time < interactionUntil
-  const interval = reducedMotion.matches ? 500 : interacting ? 16 : 32
+  const peeling = peelAnimation !== null
+  const inertiaActive =
+    time < inertiaUntil && Math.hypot(tiltVelocity.x, tiltVelocity.y) > 0.00005
+  const interacting = drag !== null || inertiaActive || time < interactionUntil
+  const interval =
+    reducedMotion.matches && !peeling ? 500 : interacting || peeling ? 16 : 32
   if (time - lastRenderTime < interval) {
     frame = requestAnimationFrame(animate)
     return
   }
+  const delta = Math.min(48, Math.max(1, time - lastRenderTime || 16.7))
   lastRenderTime = time
   if (!renderer.exporting && !loading) {
     resizeCanvas()
-    if (!interacting && !reducedMotion.matches) {
-      renderer.setTilt(Math.sin(time * 0.00042) * 0.24, Math.cos(time * 0.00034) * 0.15)
+    updatePeel(time)
+    if (inertiaActive) {
+      advanceInertia(delta)
+    } else if (!interacting && !reducedMotion.matches) {
+      tilt.x = Math.sin(time * 0.00042) * 0.24
+      tilt.y = Math.cos(time * 0.00034) * 0.15
+      renderer.setTilt(tilt.x, tilt.y)
     }
-    renderer.render({ settings, imgAspect: currentImage?.aspect ?? 1 })
+    const renderSettings =
+      peelAnimation || animatedPeel !== settings.peelAmount
+        ? { ...settings, peelAmount: animatedPeel }
+        : settings
+    renderer.render({
+      settings: renderSettings,
+      imgAspect: currentImage?.aspect ?? 1,
+      flyOff,
+    })
   }
   frame = requestAnimationFrame(animate)
 }
@@ -286,10 +514,14 @@ async function init() {
   renderer = new HoloRenderer(canvas)
 
   fileInput.addEventListener("change", () => loadUpload(fileInput.files?.[0]))
+  peelButton.addEventListener("click", startPeel)
   exportButton.addEventListener("click", export4K)
-  stage.addEventListener("pointermove", updateTilt)
+  stage.addEventListener("pointerdown", startDrag)
+  stage.addEventListener("pointermove", dragTilt)
+  stage.addEventListener("pointerup", endDrag)
+  stage.addEventListener("pointercancel", endDrag)
   stage.addEventListener("pointerleave", () => {
-    interactionUntil = 0
+    if (!drag) interactionUntil = 0
     if (reducedMotion.matches) renderer.setTilt(0, 0)
   })
   stage.addEventListener("dragenter", (event) => {
@@ -306,7 +538,11 @@ async function init() {
     loadUpload(event.dataTransfer?.files[0])
   })
   reducedMotion.addEventListener("change", () => {
-    if (reducedMotion.matches) renderer.setTilt(0, 0)
+    if (reducedMotion.matches) {
+      inertiaUntil = 0
+      tilt = { x: 0, y: 0 }
+      renderer.setTilt(0, 0, true)
+    }
   })
 
   buildPicker()

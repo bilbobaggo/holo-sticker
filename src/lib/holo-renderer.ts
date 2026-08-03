@@ -543,9 +543,10 @@ export class HoloRenderer {
     this.mapsKey = ""
   }
 
-  /** Pointer position in [-1, 1]; the sticker tilts toward it. */
-  setTilt(x: number, y: number) {
+  /** Pointer position in [-1, 1]; direct mode tracks a captured drag 1:1. */
+  setTilt(x: number, y: number, direct = false) {
     this.tiltTarget.set(x, y)
+    if (direct) this.tilt.set(x, y)
   }
 
   hasImage() {
@@ -868,8 +869,8 @@ export class HoloRenderer {
     const fly = input.flyOff ?? 0
     const flyAng = peelAngles[s.peelDirection]
     this.mesh.position.set(
-      Math.cos(flyAng) * fly * 2.6,
-      Math.sin(flyAng) * fly * 2.6,
+      -Math.cos(flyAng) * fly * 2.6,
+      -Math.sin(flyAng) * fly * 2.6,
       fly * 0.35,
     )
 

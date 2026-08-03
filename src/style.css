@@ -134,6 +134,12 @@ input {
   background: rgb(248 248 245 / 10%);
 }
 
+.button-secondary[aria-pressed="true"] {
+  border-color: rgb(205 254 8 / 52%);
+  background: rgb(205 254 8 / 13%);
+  color: var(--brand);
+}
+
 .button input {
   position: absolute;
   width: 1px;
@@ -153,6 +159,11 @@ input {
   background:
     radial-gradient(circle at 50% 46%, rgb(255 255 255 / 6%), transparent 35%),
     var(--surface);
+  cursor: grab;
+}
+
+.stage.is-grabbing {
+  cursor: grabbing;
 }
 
 .stage::after {
@@ -288,12 +299,25 @@ input {
   }
 
   .brand img {
-    width: 66px;
+    width: 60px;
+  }
+
+  .brand {
+    gap: 7px;
+  }
+
+  .brand span {
+    font-size: 9px;
+  }
+
+  .actions {
+    gap: 5px;
   }
 
   .button {
     min-height: 38px;
-    padding-inline: 13px;
+    padding-inline: 10px;
+    font-size: 12px;
   }
 
   .status {
